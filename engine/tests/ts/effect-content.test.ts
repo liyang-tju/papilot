@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { mupdf, PdfDocument } from "../../src/render/pdf.ts";
+import { mupdf, PdfDocument, PdfPage } from "../../src/render/pdf.ts";
 import {
   allDifferences,
   differences,
@@ -174,6 +174,34 @@ it("reports color and font changes independently of unchanged words and wrapping
     const effects = allDifferences(words(old), words(next));
     expect(effects.length).toBeGreaterThan(0);
     expect(effects.every((e) => e.kind === "visual")).toBe(true);
+  }
+});
+it("keeps unchanged glyphs out of raster comparison after font cache eviction", () => {
+  const lines = [["The same words remain."]],
+    old = words(build(lines));
+  function evictAfter<Page>(
+    read: (this: Page, options?: string) => mupdf.StructuredText,
+  ) {
+    return function (this: Page, options?: string) {
+      const text = read.call(this, options);
+      mupdf.emptyStore();
+      return text;
+    };
+  }
+  const readPage = mupdf.Page.prototype.toStructuredText,
+    readList = mupdf.DisplayList.prototype.toStructuredText;
+  const pageText = vi.spyOn(mupdf.Page.prototype, "toStructuredText")
+      .mockImplementation(evictAfter(readPage)),
+    listText = vi.spyOn(mupdf.DisplayList.prototype, "toStructuredText")
+      .mockImplementation(evictAfter(readList)),
+    raster = vi.spyOn(PdfPage.prototype, "raster");
+  try {
+    expect(allDifferences(old, words(build(lines)))).toEqual([]);
+    expect(raster).not.toHaveBeenCalled();
+  } finally {
+    raster.mockRestore();
+    listText.mockRestore();
+    pageText.mockRestore();
   }
 });
 it("checks actual glyphs when distinct fonts report the same name", () => {

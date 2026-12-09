@@ -121,10 +121,19 @@ export class PdfPage {
     this.raw = document.loadPage(number);
     this.bounds = this.raw.getBounds();
     this.label = this.raw.getLabel() || String(number + 1);
-    const text = this.raw.toStructuredText(
-      "preserve-whitespace,preserve-ligatures,vectors,preserve-images",
-    );
-    const shapes = glyphShapes(this.raw, shapeCache);
+    // Replaying the same list keeps the font objects alive for both passes.
+    // A second page parse can reload an evicted font at a different address.
+    const displayList = this.raw.toDisplayList();
+    let text: mupdf.StructuredText;
+    let shapes: ReturnType<typeof glyphShapes>;
+    try {
+      text = displayList.toStructuredText(
+        "preserve-whitespace,preserve-ligatures,vectors,preserve-images",
+      );
+      shapes = glyphShapes(displayList, shapeCache);
+    } finally {
+      displayList.destroy();
+    }
     let block: TextBlock, line: Line;
     const rounded = (n: number) => Math.round(n * 1000) / 1000;
     walkText(text, {

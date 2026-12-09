@@ -10,6 +10,10 @@ Notable changes to Papilot, newest first. The format follows [Keep a Changelog](
 - Open a single **Markdown** file as a document, without adding Git or other files to its folder. Papilot keeps a versioned copy in step with your file, shows the document as a live-updated formatted page with switchable reading styles (**Paper**, **GitHub**, and **HotCRP** rebuttal style with live word/character counts) and widths (**Narrow**, **Standard**, **Wide**, **Full width**), math, local images, click-to-source, page annotations (reanchored across edits and sendable to agents) and clean print-to-PDF output, and reviews agent edits as formatted passages before and after with changed words and inline formatting marked; applying a task writes your file. See [Markdown documents](docs/guide/papers-and-templates.md#markdown-documents).
 - Broaden user-facing workspace, website, and guide terminology from **paper** to **document** so LaTeX, Typst, and Markdown documents feel first-class throughout Papilot.
 
+### Fixed
+
+- Keep PDF reviews responsive on image-heavy manuscripts by avoiding repeated rendering of unchanged text when the PDF engine reloads a font.
+
 ## [0.16.0] - 2026-12-10
 
 Arrange workspace panels into draggable tab groups and detached windows, compare any saved version with your current manuscript PDF, discover and test custom Writer APIs or connect directly to MiniMax (`minimax.io` / `minimax.cn`), install native Windows ARM64 desktop builds, and rely on faster SyncTeX jumps, `\import` PDF diffs, and signed Git commits. See the [release notes](docs/releases/0.16.0/release-notes.md) for update instructions.

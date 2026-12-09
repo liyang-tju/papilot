@@ -59,7 +59,10 @@ interface Cluster {
   chars: string[];
   shape: string[];
 }
-export function glyphShapes(page: mupdf.Page, cache: Map<string, string>) {
+export function glyphShapes(
+  displayList: mupdf.DisplayList,
+  cache: Map<string, string>,
+) {
   const records: Cluster[] = [];
   const capture = (
     text: mupdf.Text,
@@ -117,14 +120,14 @@ export function glyphShapes(page: mupdf.Page, cache: Map<string, string>) {
     clipStrokeText: (text, s, matrix) =>
       capture(text, matrix, ["clipStroke", stroke(s)]),
   });
-  page.run(device, mupdf.Matrix.identity);
+  displayList.run(device, mupdf.Matrix.identity);
   device.close();
   device.destroy();
   // Structured text can round origins by a few float32 ulps. Spatial buckets
   // avoid scanning every occurrence of a repeated letter for each character.
   const cell = Math.max(
       1e-5,
-      ...page.getBounds().map((n) => Math.abs(n) * 2 ** -21),
+      ...displayList.getBounds().map((n) => Math.abs(n) * 2 ** -21),
     ),
     grid = new Map<string, Cluster[]>(),
     key = (font: number, char: string, x: number, y: number) =>
