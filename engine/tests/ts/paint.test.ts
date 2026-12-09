@@ -200,6 +200,27 @@ it("compares final soft-mask coverage and suppresses fully masked paint changes"
   expect(paintChanges(masked(red, 0), masked(blue, 0))).toEqual([]);
   expect(paintChanges(masked(red, 0.25), masked(red, 0.75))).toHaveLength(1);
 });
+it("exports shading at strip size to avoid embedding a page-sized bitmap", () => {
+  const doc = pdf("/Sh sh", {
+    Shading: {
+      Sh: {
+        ShadingType: 2,
+        ColorSpace: "DeviceRGB",
+        Coords: [0, 0, 300, 300],
+        Extend: [true, true],
+        Function: { FunctionType: 2, Domain: [0, 1], C0: [1, 0, 0], C1: [0, 0, 1], N: 1 },
+      },
+    },
+  });
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), "review-shading-svg-"));
+  try {
+    const strip = new Strips(folder).write(doc, 0, 30, 60, [], "", [40, 140])!;
+    expect(fs.readFileSync(path.join(folder, strip.clean), "utf8"))
+      .toBe(doc.page(0).svg(30, 60, 40, 140));
+  } finally {
+    fs.rmSync(folder, { recursive: true, force: true });
+  }
+});
 it("handles unbounded axial shading within finite page bounds", () => {
   const shaded = (end: number[]) =>
     pdf("/Sh sh", (doc) => ({

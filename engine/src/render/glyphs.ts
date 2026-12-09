@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import * as mupdf from "mupdf";
+import { unregisterBorrowedShade } from "./mupdf.ts";
 
 // Font names are resource labels, not glyph identities. Fingerprint the actual
 // painted glyph at a canonical scale, once per font/glyph, for appearance
@@ -64,6 +65,7 @@ export function glyphShapes(
   cache: Map<string, string>,
 ) {
   const records: Cluster[] = [];
+  let hasShading = false;
   const capture = (
     text: mupdf.Text,
     transform: mupdf.Matrix,
@@ -105,6 +107,10 @@ export function glyphShapes(
     s.getDashes(),
   ];
   const device = new mupdf.Device({
+    fillShade(shade) {
+      unregisterBorrowedShade(shade);
+      hasShading = true;
+    },
     fillText: (text, matrix, space, color, alpha) =>
       capture(text, matrix, ["fill", space.getName(), color, alpha]),
     ignoreText: (text, matrix) => capture(text, matrix, ["ignore"]),
@@ -145,6 +151,7 @@ export function glyphShapes(
   let pending: Cluster | undefined,
     offset = 0;
   return {
+    hasShading,
     line() {
       pending = undefined;
       offset = 0;

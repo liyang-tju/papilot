@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, it, expect } from "vitest";
+import { afterEach, it, expect, vi } from "vitest";
 import { mupdf, PdfDocument, containsCenter } from "../../src/render/pdf.ts";
 import { textChanges, pixelDifference } from "../../src/render/pdfdiff.ts";
 import {
@@ -680,6 +680,33 @@ it("emits vector strips with selectable text and unmarked clean version", () => 
     fs.readFileSync(path.join(folder, strip.clean), "utf8"),
   );
   expect(doc.page(0).text()).toBe("A changed word");
+});
+it("reuses a page SVG for clean and marked strips with different crop origins", () => {
+  const doc = document(["A changed word"]),
+    page = doc.page(0),
+    renderPage = vi.spyOn(page, "svg"),
+    folder = fs.mkdtempSync(path.join(os.tmpdir(), "review-page-svg-")),
+    strips = new Strips(folder);
+  folders.push(folder);
+  expect(strips.write(doc, 0, 20, 70)).not.toBeNull();
+  const box = page.search("changed")[0];
+  const marked = strips.write(
+    doc,
+    0,
+    30,
+    90,
+    [{ kind: "removed", rect: box }],
+    "old",
+    [22, 170],
+  )!;
+  expect(renderPage).toHaveBeenCalledTimes(1);
+  const clean = fs.readFileSync(path.join(folder, marked.clean), "utf8"),
+    highlighted = fs.readFileSync(path.join(folder, marked.src), "utf8");
+  expect(clean).toContain('viewBox="0 0 148 60"');
+  expect(clean).toContain('transform="translate(-22 -30)"');
+  expect(clean).not.toContain('fill="#c72938"');
+  expect(highlighted).toContain(`x="${box[0] - 22}" y="${box[1] - 30}"`);
+  expect(highlighted).toContain(`H ${box[2] - 22}" stroke="#c72938"`);
 });
 it("writes strips a browser can parse when a glyph maps to a control character", () => {
   const raw = new mupdf.PDFDocument(),

@@ -112,6 +112,7 @@ export class PdfPage {
   words: Word[] = [];
   /** The boxes of the dark shapes and the images the page prints. */
   drawings: Rect[] = [];
+  readonly hasShading: boolean;
   label: string;
   constructor(
     document: mupdf.Document,
@@ -134,6 +135,7 @@ export class PdfPage {
     } finally {
       displayList.destroy();
     }
+    this.hasShading = shapes.hasShading;
     let block: TextBlock, line: Line;
     const rounded = (n: number) => Math.round(n * 1000) / 1000;
     walkText(text, {

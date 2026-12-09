@@ -12,6 +12,7 @@ Notable changes to Papilot, newest first. The format follows [Keep a Changelog](
 
 ### Fixed
 
+- Generate cropped PDF review strips faster by reusing each page’s vector rendering and embedded images.
 - Keep PDF reviews responsive on image-heavy manuscripts by avoiding repeated rendering of unchanged text when the PDF engine reloads a font.
 
 ## [0.16.0] - 2026-12-10

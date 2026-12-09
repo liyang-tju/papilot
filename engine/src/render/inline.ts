@@ -511,7 +511,34 @@ export const drawn = (card: Card, marks: Mark[]) =>
   card.aligned ? marks : marks.filter((m) => m.kind !== "moved");
 export class Strips {
   count = 0;
+  private readonly svgPages = new WeakMap<PdfDocument, { number: number; svg: string }>();
   constructor(public out: string) {}
+  private pageSvg(document: PdfDocument, number: number, clip: Rect) {
+    const page = document.page(number);
+    const [left, top, right, bottom] = clip;
+    // MuPDF rasterizes PDF shading to the SVG viewport. Generate these strips
+    // at crop size so they don't carry a bitmap of the entire page.
+    if (page.hasShading) return page.svg(top, bottom, left, right);
+    // Keep the latest SVG for each document while rendering a review. Adjacent
+    // strips use the same image encodings and vector paths at different crops.
+    let cached = this.svgPages.get(document);
+    if (cached?.number !== number) {
+      cached = { number, svg: page.svg(0, page.height) };
+      this.svgPages.set(document, cached);
+    }
+    const width = right - left,
+      height = bottom - top,
+      headerEnd = cached.svg.indexOf(">") + 1,
+      bodyEnd = cached.svg.lastIndexOf("</svg>"),
+      header = cached.svg.slice(0, headerEnd)
+        .replace(/ width="[^"]*"/, ` width="${width}"`)
+        .replace(/ height="[^"]*"/, ` height="${height}"`)
+        .replace(/ viewBox="[^"]*"/, ` viewBox="0 0 ${width} ${height}"`);
+    // The drawing uses page coordinates. Marks and strip text stay relative
+    // to the crop, just as for a strip rendered directly from the PDF page.
+    const drawing = cached.svg.slice(headerEnd, bodyEnd);
+    return `${header}<g transform="translate(${-left} ${-top})">${drawing}</g></svg>`;
+  }
   write(
     document: PdfDocument,
     number: number,
@@ -545,7 +572,7 @@ export class Strips {
       marks.filter((mark) => mark.kind !== "context"),
       page.words,
     );
-    const svg = page.svg(top, bottom, left, right),
+    const svg = this.pageSvg(document, number, clip),
       digest = createHash("sha256")
         .update(svg)
         .update(JSON.stringify(marks))
